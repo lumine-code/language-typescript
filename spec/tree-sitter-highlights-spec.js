@@ -68,6 +68,27 @@ describe("TypeScript Tree-sitter highlights", () => {
     expect(closingScopes).not.toContain(beginScope);
   }
 
+  for (const [fileName, scope] of [
+    ["highlights.ts", "ts"],
+    ["highlights.tsx", "ts.tsx"],
+  ]) {
+    it(`highlights ${fileName} function arrows as punctuation`, async () => {
+      await setUp(
+        [
+          "type Callback = (value: number) => number;",
+          "const increment = (value: number) => value + 1;",
+        ].join("\n"),
+        fileName,
+      );
+
+      for (const occurrence of [0, 1]) {
+        const scopes = scopesIn("=>", 0, occurrence);
+        expect(scopes).toContain(`punctuation.function.arrow.${scope}`);
+        expect(scopes).not.toContain(`storage.type.arrow.${scope}`);
+      }
+    });
+  }
+
   it("preserves enum, object, generic, string, template, and regex scopes", async () => {
     await setUp(
       [
