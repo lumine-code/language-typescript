@@ -35,17 +35,28 @@ describe("TSX Tree-sitter highlights", () => {
     expect(localCaptures.every((capture) => capture.node.startPosition.row < 3006)).toBe(true);
   }
 
-  it("preserves member tag names and tag delimiters", async () => {
-    await setUp("const node = <Namespace.Widget prop={value} />;");
+  it("preserves tag scopes around JSX callbacks and quoted attributes", async () => {
+    await setUp('const node = <Namespace.Widget onClick={() => value} label="=>" />;');
 
-    const scopesAt = (text) => {
-      const column = editor.lineTextForBufferRow(0).indexOf(text);
-      return editor.scopeDescriptorForBufferPosition([0, column]).getScopesArray();
-    };
-    expect(scopesAt("Namespace.Widget")).toContain("entity.name.tag.ts.tsx");
-    expect(scopesAt("Namespace.Widget")).not.toContain("support.other.object.ts.tsx");
-    expect(scopesAt("<")).toContain("punctuation.definition.tag.begin.ts.tsx");
-    expect(scopesAt("/>")).toContain("punctuation.definition.tag.end.ts.tsx");
+    const line = editor.lineTextForBufferRow(0);
+    const positions = ["Namespace.Widget", "<", "/>", "=> value", '=>"'].map((text) => [
+      0,
+      line.indexOf(text),
+    ]);
+    const descriptors = await editor.getScopeDescriptorsForBufferPositions(positions);
+    const [tagName, tagStart, tagEnd, callbackArrow, quotedArrow] = descriptors.map((descriptor) =>
+      descriptor.getScopesArray(),
+    );
+
+    expect(tagName).toContain("entity.name.tag.ts.tsx");
+    expect(tagName).not.toContain("support.other.object.ts.tsx");
+    expect(tagStart).toContain("punctuation.definition.tag.begin.ts.tsx");
+    expect(tagEnd).toContain("punctuation.definition.tag.end.ts.tsx");
+    expect(callbackArrow).toContain("punctuation.function.arrow.ts.tsx");
+    expect(callbackArrow).not.toContain("storage.type.arrow.ts.tsx");
+    expect(quotedArrow).toContain("string.quoted.double.ts.tsx");
+    expect(quotedArrow).not.toContain("punctuation.function.arrow.ts.tsx");
+    expect(quotedArrow).not.toContain("storage.type.arrow.ts.tsx");
   });
 
   it("keeps large opening and self-closing tags leaf-rooted", async () => {

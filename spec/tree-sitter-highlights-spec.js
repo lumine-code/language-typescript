@@ -72,19 +72,29 @@ describe("TypeScript Tree-sitter highlights", () => {
     ["highlights.ts", "ts"],
     ["highlights.tsx", "ts.tsx"],
   ]) {
-    it(`highlights ${fileName} function arrows as punctuation`, async () => {
+    it(`distinguishes function arrows from callable type arrows in ${fileName}`, async () => {
       await setUp(
         [
+          "const arrow = () => 1;",
           "type Callback = (value: number) => number;",
-          "const increment = (value: number) => value + 1;",
+          "type Constructor = abstract new (value: number) => Widget;",
         ].join("\n"),
         fileName,
       );
 
-      for (const occurrence of [0, 1]) {
-        const scopes = scopesIn("=>", 0, occurrence);
-        expect(scopes).toContain(`punctuation.function.arrow.${scope}`);
-        expect(scopes).not.toContain(`storage.type.arrow.${scope}`);
+      const positions = ["=> 1", "=> number", "=> Widget"].map((arrow) =>
+        editor.getBuffer().positionForCharacterIndex(indexOfOccurrence(arrow)),
+      );
+      const descriptors = await editor.getScopeDescriptorsForBufferPositions(positions);
+      const [runtimeArrow, ...typeArrows] = descriptors.map((descriptor) =>
+        descriptor.getScopesArray(),
+      );
+      expect(runtimeArrow).toContain(`punctuation.function.arrow.${scope}`);
+      expect(runtimeArrow).not.toContain(`storage.type.arrow.${scope}`);
+
+      for (const scopes of typeArrows) {
+        expect(scopes).toContain(`storage.type.arrow.${scope}`);
+        expect(scopes).not.toContain(`punctuation.function.arrow.${scope}`);
       }
     });
   }

@@ -371,7 +371,11 @@
   (#is? test.last true)
   (#set! capture.final))
 
-"=>" @punctuation.function.arrow._LANG_
+("=>" @punctuation.function.arrow._LANG_
+  (#is? test.childOfType arrow_function))
+
+("=>" @storage.type.arrow._LANG_
+  (#is? test.childOfType "function_type constructor_type"))
 
 ; TODO: If I allow scopes like `storage.type.string.ts`, I will make a lot of
 ; text look like strings by accident. This really needs to be fixed in syntax
