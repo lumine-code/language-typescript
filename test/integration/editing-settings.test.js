@@ -87,7 +87,7 @@ describe("typescript editing settings", () => {
     assert.equal(editor.getText(), source);
   });
 
-  it("recognizes explicit TypeScript runners without guessing ambiguous interpreters", async () => {
+  it("recognizes explicit TypeScript runners without guessing ambiguous interpreters", () => {
     const grammar = editor.getGrammar();
     for (const text of [
       "#!/usr/bin/ts-node",
@@ -128,7 +128,7 @@ describe("typescript editing settings", () => {
     }
   });
 
-  it("preserves filename and explicit user associations independently of shebang arguments", async () => {
+  it("preserves filename and explicit user associations independently of shebang arguments", () => {
     const text = "#!/usr/bin/python /tmp/tsx";
     assert.equal(lumine.grammars.selectGrammar("explicit.ts", text).scopeName, "source.ts");
     const previous = lumine.config.get("core.customFileTypes");
