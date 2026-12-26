@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("node:path");
 
 describe("TypeScript and TSX unfinished template payloads", () => {
@@ -5,8 +7,7 @@ describe("TypeScript and TSX unfinished template payloads", () => {
   const scopes = ["source.ts", "source.tsx"];
 
   beforeEach(async () => {
-    jasmine.useRealClock();
-    await lumine.packages.activatePackage(path.resolve(__dirname, ".."));
+    await lumine.packages.activatePackage(path.resolve(__dirname, "../.."));
     editor = await lumine.workspace.open();
     editor.update({ autoIndent: true, tabLength: 2, softTabs: true });
   });
@@ -15,7 +16,7 @@ describe("TypeScript and TSX unfinished template payloads", () => {
   async function start(scope, source) {
     editor.setGrammar(lumine.grammars.grammarForScopeName(scope));
     editor.setText(source);
-    expect(await editor.whenGrammarSettled()).toBe(true);
+    assert.equal(await editor.whenGrammarSettled(), true);
   }
 
   it("keeps later raw payload margins across repeated Enter, including after interpolation", async () => {
@@ -31,9 +32,7 @@ describe("TypeScript and TSX unfinished template payloads", () => {
         for (const row of [2, 3]) {
           await editor.insertNewline();
           await editor.whenGrammarSettled();
-          expect(editor.lineTextForBufferRow(row))
-            .withContext(scope + source)
-            .toBe("      ");
+          assert.equal(editor.lineTextForBufferRow(row), "      ", scope + source);
         }
       }
     }
@@ -49,9 +48,7 @@ describe("TypeScript and TSX unfinished template payloads", () => {
       ]) {
         await start(scope, source);
         await editor.autoIndentBufferRows(0, editor.getLastBufferRow());
-        expect(editor.getText())
-          .withContext(scope + source)
-          .toBe(source);
+        assert.equal(editor.getText(), source, scope + source);
       }
     }
   });
@@ -69,9 +66,7 @@ describe("TypeScript and TSX unfinished template payloads", () => {
         editor.moveToEndOfLine();
         await editor.insertNewline();
         await editor.whenGrammarSettled();
-        expect(editor.lineTextForBufferRow(1))
-          .withContext(scope + source)
-          .toBe("  ");
+        assert.equal(editor.lineTextForBufferRow(1), "  ", scope + source);
       }
     }
   });

@@ -1,3 +1,5 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const dedent = require("dedent");
 
 function getDisplayText(editor) {
@@ -17,7 +19,7 @@ describe("TypeScript folding (Tree-sitter)", () => {
   async function expectToFoldInto(unfoldedText, foldedText, { rowNumberToFold = 0 } = {}) {
     await setTextAndWaitForUpdate(unfoldedText);
     editor.foldBufferRow(rowNumberToFold);
-    expect(getDisplayText(editor)).toBe(foldedText);
+    assert.equal(getDisplayText(editor), foldedText);
   }
 
   beforeEach(async () => {
@@ -56,18 +58,24 @@ describe("TypeScript folding (Tree-sitter)", () => {
     `);
 
     editor.foldBufferRow(0);
-    expect(getDisplayText(editor)).toBe(dedent`
+    assert.equal(
+      getDisplayText(editor),
+      dedent`
       function foo(…
       ) {
         qux;
       }
-    `);
+    `,
+    );
 
     editor.foldBufferRow(3);
-    expect(getDisplayText(editor)).toBe(dedent`
+    assert.equal(
+      getDisplayText(editor),
+      dedent`
       function foo(…
       ) {…}
-    `);
+    `,
+    );
   });
 
   it("folds an argument list whose last argument starts on the closing row", async () => {

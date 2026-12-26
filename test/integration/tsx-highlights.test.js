@@ -1,8 +1,10 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const { Point } = require("lumine");
 
-const HIGHLIGHTS_PATH = path.join(__dirname, "..", "grammars", "tsx-highlights.scm");
+const HIGHLIGHTS_PATH = path.join(__dirname, "../..", "grammars", "tsx-highlights.scm");
 
 describe("TSX Tree-sitter highlights", () => {
   let editor;
@@ -30,9 +32,12 @@ describe("TSX Tree-sitter highlights", () => {
 
   function expectLocalAttributeTile(captures) {
     const localCaptures = captures.filter((capture) => capture.node.startPosition.row >= 3000);
-    expect(captures.length).toBeLessThanOrEqual(60);
-    expect(localCaptures.length).toBeGreaterThan(0);
-    expect(localCaptures.every((capture) => capture.node.startPosition.row < 3006)).toBe(true);
+    assert.ok(captures.length <= 60);
+    assert.ok(localCaptures.length > 0);
+    assert.equal(
+      localCaptures.every((capture) => capture.node.startPosition.row < 3006),
+      true,
+    );
   }
 
   it("preserves tag scopes around JSX callbacks and quoted attributes", async () => {
@@ -48,15 +53,15 @@ describe("TSX Tree-sitter highlights", () => {
       descriptor.getScopesArray(),
     );
 
-    expect(tagName).toContain("entity.name.tag.ts.tsx");
-    expect(tagName).not.toContain("support.other.object.ts.tsx");
-    expect(tagStart).toContain("punctuation.definition.tag.begin.ts.tsx");
-    expect(tagEnd).toContain("punctuation.definition.tag.end.ts.tsx");
-    expect(callbackArrow).toContain("punctuation.function.arrow.ts.tsx");
-    expect(callbackArrow).not.toContain("storage.type.arrow.ts.tsx");
-    expect(quotedArrow).toContain("string.quoted.double.ts.tsx");
-    expect(quotedArrow).not.toContain("punctuation.function.arrow.ts.tsx");
-    expect(quotedArrow).not.toContain("storage.type.arrow.ts.tsx");
+    assert.ok(tagName.includes("entity.name.tag.ts.tsx"));
+    assert.ok(!tagName.includes("support.other.object.ts.tsx"));
+    assert.ok(tagStart.includes("punctuation.definition.tag.begin.ts.tsx"));
+    assert.ok(tagEnd.includes("punctuation.definition.tag.end.ts.tsx"));
+    assert.ok(callbackArrow.includes("punctuation.function.arrow.ts.tsx"));
+    assert.ok(!callbackArrow.includes("storage.type.arrow.ts.tsx"));
+    assert.ok(quotedArrow.includes("string.quoted.double.ts.tsx"));
+    assert.ok(!quotedArrow.includes("punctuation.function.arrow.ts.tsx"));
+    assert.ok(!quotedArrow.includes("storage.type.arrow.ts.tsx"));
   });
 
   it("keeps large opening and self-closing tags leaf-rooted", async () => {
@@ -78,8 +83,8 @@ describe("TSX Tree-sitter highlights", () => {
     expectLocalAttributeTile(await rawCaptures(3000, 3006));
 
     const query = fs.readFileSync(HIGHLIGHTS_PATH, "utf8");
-    expect(query).toContain("(#is? test.childOfType jsx_opening_element)");
-    expect(query).toContain("(#is? test.childOfType jsx_self_closing_element)");
-    expect(query).not.toMatch(/\(jsx_(?:opening|self_closing)_element\s+"[</]"/);
+    assert.ok(query.includes("(#is? test.childOfType jsx_opening_element)"));
+    assert.ok(query.includes("(#is? test.childOfType jsx_self_closing_element)"));
+    assert.doesNotMatch(query, /\(jsx_(?:opening|self_closing)_element\s+"[</]"/);
   });
 });

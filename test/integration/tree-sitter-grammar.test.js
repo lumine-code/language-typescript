@@ -1,7 +1,14 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 
-const highlightsPath = path.join(__dirname, "..", "grammars", "typescript-shared-highlights.scm");
+const highlightsPath = path.join(
+  __dirname,
+  "../..",
+  "grammars",
+  "typescript-shared-highlights.scm",
+);
 
 describe("WASM Tree-sitter TypeScript grammar", () => {
   beforeEach(async () => {
@@ -10,13 +17,13 @@ describe("WASM Tree-sitter TypeScript grammar", () => {
 
   describe("regular grammar", () => {
     it("passes grammar tests", async () => {
-      await runGrammarTests(path.join(__dirname, "fixtures", "sample.ts"), /\/\//);
+      await runGrammarTests(path.join(__dirname, "../../spec/fixtures", "sample.ts"), /\/\//);
     });
   });
 
   describe("TSX grammar", () => {
     it("passes grammar tests", async () => {
-      await runGrammarTests(path.join(__dirname, "fixtures", "sample.tsx"), /\/\//);
+      await runGrammarTests(path.join(__dirname, "../../spec/fixtures", "sample.tsx"), /\/\//);
     });
   });
 
@@ -38,19 +45,19 @@ describe("WASM Tree-sitter TypeScript grammar", () => {
       return editor.scopeDescriptorForBufferPosition(point).getScopesArray();
     };
 
-    expect(scopesAt("^")).toContain("keyword.control.anchor.regexp");
-    expect(scopesAt("+")).toContain("keyword.operator.quantifier.regexp");
-    expect(scopesAt("$")).toContain("keyword.control.anchor.regexp");
+    assert.ok(scopesAt("^").includes("keyword.control.anchor.regexp"));
+    assert.ok(scopesAt("+").includes("keyword.operator.quantifier.regexp"));
+    assert.ok(scopesAt("$").includes("keyword.control.anchor.regexp"));
   });
 
   it("keeps unbounded highlight contexts leaf-rooted", () => {
     const query = fs.readFileSync(highlightsPath, "utf8");
 
-    expect(query).toContain("(#is? test.childOfType enum_body)");
-    expect(query).toContain("(#is? test.childOfType object)");
-    expect(query).toContain("(#is? test.childOfType type_arguments)");
-    expect(query).toContain("(#is? test.childOfType type_parameters)");
-    expect(query).toContain('(#is? test.typeAt "previousNamedSibling regex_pattern")');
-    expect(query).toContain('(#set! adjust.endBeforeFirstMatchOf "\\\\r?$")');
+    assert.ok(query.includes("(#is? test.childOfType enum_body)"));
+    assert.ok(query.includes("(#is? test.childOfType object)"));
+    assert.ok(query.includes("(#is? test.childOfType type_arguments)"));
+    assert.ok(query.includes("(#is? test.childOfType type_parameters)"));
+    assert.ok(query.includes('(#is? test.typeAt "previousNamedSibling regex_pattern")'));
+    assert.ok(query.includes('(#set! adjust.endBeforeFirstMatchOf "\\\\r?$")'));
   });
 });
