@@ -14,6 +14,52 @@ describe("Stable injection content edits", () => {
     return fs.existsSync(sibling) ? sibling : name;
   };
   afterEach(() => editor?.destroy());
+  for (const scope of ["source.ts", "source.tsx"]) {
+    it(`keeps typed words distinct from closing delimiters in ${scope}`, async () => {
+      await lumine.packages.activatePackage(packagePath("language-typescript"));
+      editor = await lumine.workspace.open();
+      editor.update({ tabLength: 2, softTabs: true, autoIndent: true });
+      lumine.grammars.assignLanguageMode(editor.getBuffer(), scope);
+      const check = async (before, character, lastLine) => {
+        editor.setText(before);
+        await editor.whenGrammarSettled();
+        editor.setCursorBufferPosition([Infinity, Infinity]);
+        editor.getBuffer().clearUndoStack();
+        await editor.insertText(character, { autoDecreaseIndent: true });
+        await editor.whenGrammarSettled();
+        assert.equal(editor.lineTextForBufferRow(editor.getLastBufferRow()), lastLine, before);
+        const result = editor.getText();
+        editor.undo();
+        assert.equal(editor.getText(), before);
+        editor.redo();
+        assert.equal(editor.getText(), result);
+        await editor.whenGrammarSettled();
+      };
+      await check("type Options<\n  T,\n    ", ">", ">");
+      await check("type Options<\n    T", ">", "    T>");
+      await check("let v: Holder<\n  T,\n    ", ">", ">");
+      await check(
+        "type Route<T> = `head ${T}`;\nfunction f() {\n    let loca",
+        "l",
+        "    let local",
+      );
+      if (scope === "source.tsx") {
+        await check("const v = <Box\n    name={1}\n    /", ">", "/>");
+        await check("const v = <Box\n    name={1}\n    ", ">", ">");
+        await check('const v = <Box\n    prop="val" /', ">", '    prop="val" />');
+        await check("const v = <div>\n    </div", ">", "</div>");
+      }
+      const key = "language-typescript.indentation.indentAfterBracelessIf";
+      await check("if (ready)\n    run", "s", "    runs");
+      try {
+        lumine.config.set(key, true);
+        await check("if (ready)\n    run", "s", "  runs");
+      } finally {
+        lumine.config.unset(key);
+      }
+    });
+  }
+
   for (const [index, [scope, source, ...dependencies]] of fixtures.entries())
     it(`preserves real parser ownership while editing ${scope} (fixture ${index + 1})`, async () => {
       for (const name of new Set(["language-typescript", ...dependencies]))

@@ -19,6 +19,20 @@
     "tagsQuery": "typescript-shared-tags.scm",
     "tagsQuerySupportsLocalPath": true,
     "injectionsQuery": "typescript-injections.scm",
+    // Whitespace alone cannot open a tagged template or JSDoc comment.
+    "injectionDelimiters": {
+      "byPolicy": { "content-words": "`" },
+      "byLanguage": { "jsdoc": "/**" }
+    },
+    // Closing type arguments and JSX tags start with punctuation. Only
+    // switch labels and opt-in braceless conditionals can dedent a word.
+    "wordIndentation": {
+      "triggers": ["case", "default"],
+      "excludeCharacter": "`",
+      "excludeNodeType": ["template_string", "template_literal_type"],
+      "allowAfterWord": true,
+      "disabledBy": "language-typescript.indentation.indentAfterBracelessIf"
+    },
     "contentEditPolicies": {
       "content-words": "../lib/content-edit-policy.js"
     }
