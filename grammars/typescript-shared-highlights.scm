@@ -461,7 +461,7 @@
   object: (identifier) @support.object.builtin._LANG_
     (#eq? @support.object.builtin._LANG_ "Array")
   property: (property_identifier) @support.function.builtin._LANG_
-    (#match? @support.function.builtin._LANG_ "^(from|isArray|of)$")
+    (#match? @support.function.builtin._LANG_ "^(from|fromAsync|isArray|of)$")
     (#set! capture.final true))
 
 ; Date methods.
@@ -477,7 +477,7 @@
   object: (identifier) @support.object.builtin._LANG_
     (#eq? @support.object.builtin._LANG_ "JSON")
   property: (property_identifier) @support.function.builtin._LANG_
-    (#match? @support.function.builtin._LANG_ "^(parse|stringify)$")
+    (#match? @support.function.builtin._LANG_ "^(isRawJSON|parse|rawJSON|stringify)$")
     (#set! capture.final true))
 
 ; Math methods.
@@ -485,7 +485,7 @@
   object: (identifier) @support.object.builtin._LANG_
     (#eq? @support.object.builtin._LANG_ "Math")
   property: (property_identifier) @support.function.builtin._LANG_
-    (#match? @support.function.builtin._LANG_ "^(abs|acos|acosh|asin|asinh|atan|atanh|atan2|cbrt|ceil|clz32|cos|cosh|exp|expm1|floor|fround|hypot|imul|log|log1p|log10|log2|max|min|pow|random|round|sign|sin|sinh|sqrt|tan|tanh|trunc)$")
+    (#match? @support.function.builtin._LANG_ "^(abs|acos|acosh|asin|asinh|atan|atanh|atan2|cbrt|ceil|clz32|cos|cosh|exp|expm1|f16round|floor|fround|hypot|imul|log|log1p|log10|log2|max|min|pow|random|round|sign|sin|sinh|sqrt|tan|tanh|trunc)$")
     (#set! capture.final true))
 
 ; Object methods.
@@ -493,7 +493,7 @@
   object: (identifier) @support.object.builtin._LANG_
     (#eq? @support.object.builtin._LANG_ "Object")
   property: (property_identifier) @support.function.builtin._LANG_
-    (#match? @support.function.builtin._LANG_ "^(assign|create|defineProperty|defineProperties|entries|freeze|fromEntries|getOwnPropertyDescriptor|getOwnPropertyDescriptors|getOwnPropertyNames|getOwnPropertySymbols|getPrototypeOf|is|isExtensible|isFrozen|isSealed|keys|preventExtensions|seal|setPrototypeOf|values)$")
+    (#match? @support.function.builtin._LANG_ "^(assign|create|defineProperty|defineProperties|entries|freeze|fromEntries|getOwnPropertyDescriptor|getOwnPropertyDescriptors|getOwnPropertyNames|getOwnPropertySymbols|getPrototypeOf|groupBy|hasOwn|is|isExtensible|isFrozen|isSealed|keys|preventExtensions|seal|setPrototypeOf|values)$")
     (#set! capture.final true))
 
 ; Reflect methods.
