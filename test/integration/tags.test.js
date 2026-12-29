@@ -1,6 +1,11 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("path");
+const path = require("node:path");
+const { Range } = require("lumine");
+const inspection = require.resolve("../../spec/helpers/grammar-inspection");
+
+// A standalone parser does not require the editor to extend its node prototype.
+const nodeRange = (node) => new Range(node.startPosition, node.endPosition);
 
 describe("TypeScript symbol queries", () => {
   let pack;
@@ -32,7 +37,7 @@ describe("TypeScript symbol queries", () => {
             const definition = captures.find(({ name }) => name.startsWith("definition."));
             const label = captures.find(({ name }) => name === "name");
             assert.equal(captures.length, 2);
-            assert.equal(definition.node.range.containsRange(label.node.range), true);
+            assert.equal(nodeRange(definition.node).containsRange(nodeRange(label.node)), true);
             return [definition.name, label.node.text];
           })
           .sort();
@@ -67,13 +72,12 @@ describe("TypeScript symbol queries", () => {
       editor = await lumine.workspace.open();
       editor.setGrammar(grammar);
       editor.setText(source);
-      const groups = await editor.getGrammarQueryCaptureGroups("tagsQuery");
-      const captures = groups.find((group) => group.grammar === grammar).captures;
+      const captures = await editor.analyzeSyntax(inspection, "tags");
       assert.deepEqual(
         captures.map(({ name }) => name),
         ["definition.function", "name"],
       );
-      assert.equal(captures.find(({ name }) => name === "name").node.text, "value");
+      assert.equal(captures.find(({ name }) => name === "name").text, "value");
     });
   }
 
@@ -84,15 +88,14 @@ describe("TypeScript symbol queries", () => {
     editor.setText(
       "// module documentation\nmodule Scope {}\ninterface Shape {}\nclass Example { method() {} }\nfunction declared() {}\nconst arrow = () => {};",
     );
-    const groups = await editor.getGrammarQueryCaptureGroups("tagsQuery");
-    const captures = groups.find((group) => group.grammar === grammar).captures;
+    const captures = await editor.analyzeSyntax(inspection, "tags");
     const names = captures.filter(({ name }) => name === "name");
     assert.deepEqual(
-      names.map(({ node }) => node.text),
+      names.map(({ text }) => text),
       ["Scope", "Shape", "Example", "method", "declared", "arrow"],
     );
     assert.deepEqual(
-      names.slice(0, 5).map(({ setProperties }) => setProperties["symbol.tag"]),
+      names.slice(0, 5).map(({ tag }) => tag),
       ["module", "interface", "class", "method", "function"],
     );
   });

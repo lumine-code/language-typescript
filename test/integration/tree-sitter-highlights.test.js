@@ -1,8 +1,8 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
+const inspection = require.resolve("../../spec/helpers/grammar-inspection");
 const fs = require("fs");
 const path = require("path");
-const { Point } = require("lumine");
 
 const HIGHLIGHTS_PATH = path.join(
   __dirname,
@@ -13,7 +13,6 @@ const HIGHLIGHTS_PATH = path.join(
 
 describe("TypeScript Tree-sitter highlights", () => {
   let editor;
-  let languageMode;
 
   beforeEach(async () => {
     await lumine.packages.activatePackage("language-typescript");
@@ -24,8 +23,7 @@ describe("TypeScript Tree-sitter highlights", () => {
   async function setUp(text, fileName = "highlights.ts") {
     editor = await lumine.workspace.open(fileName);
     editor.setText(text);
-    languageMode = editor.getBuffer().languageMode;
-    await languageMode.ready;
+    await editor.whenGrammarSettled();
   }
 
   function indexOfOccurrence(needle, occurrence = 0) {
@@ -38,36 +36,27 @@ describe("TypeScript Tree-sitter highlights", () => {
     return index;
   }
 
+  async function scopesAt(point) {
+    const [descriptor] = await editor.getScopeDescriptorsForBufferPositions([point]);
+    return descriptor.getScopesArray();
+  }
+
   function scopesIn(needle, offset = 0, occurrence = 0) {
     const index = indexOfOccurrence(needle, occurrence) + offset;
     const point = editor.getBuffer().positionForCharacterIndex(index);
-    return editor.scopeDescriptorForBufferPosition(point).getScopesArray();
+    return scopesAt(point);
   }
 
-  async function rawCaptures(startRow, endRow) {
-    const options =
-      startRow == null
-        ? undefined
-        : {
-            startPosition: new Point(startRow, 0),
-            endPosition: new Point(endRow, 0),
-          };
-    return capturesInRange(options);
+  function rawCaptures(startRow, endRow) {
+    return editor.analyzeSyntax(inspection, "highlights", {
+      start: [startRow, 0],
+      end: [endRow, 0],
+    });
   }
 
-  async function capturesInRange(options) {
-    const query = await editor.getGrammar().getQuery("highlightsQuery");
-    const root = editor.getSyntaxNodeAtBufferPosition([0, 0], (node) => !node.parent);
-    return query.captures(root, options);
-  }
-
-  function rootHasError() {
-    return editor.getSyntaxNodeAtBufferPosition([0, 0], (node) => !node.parent).hasError;
-  }
-
-  function expectDelimiterScopes(needle, beginScope, endScope, occurrence = 0) {
-    const openingScopes = scopesIn(needle, 0, occurrence);
-    const closingScopes = scopesIn(needle, needle.length - 1, occurrence);
+  async function expectDelimiterScopes(needle, beginScope, endScope, occurrence = 0) {
+    const openingScopes = await scopesIn(needle, 0, occurrence);
+    const closingScopes = await scopesIn(needle, needle.length - 1, occurrence);
 
     assert.ok(openingScopes.includes(beginScope));
     assert.ok(!openingScopes.includes(endScope));
@@ -128,73 +117,73 @@ describe("TypeScript Tree-sitter highlights", () => {
       ].join("\r\n"),
     );
 
-    assert.ok(scopesIn("Ready").includes("variable.declaration.enum.ts"));
-    assert.ok(scopesIn("Done").includes("variable.declaration.enum.ts"));
-    assert.ok(scopesIn("{ item }", 2).includes("entity.other.attribute-name.shorthand.ts"));
+    assert.ok((await scopesIn("Ready")).includes("variable.declaration.enum.ts"));
+    assert.ok((await scopesIn("Done")).includes("variable.declaration.enum.ts"));
+    assert.ok((await scopesIn("{ item }", 2)).includes("entity.other.attribute-name.shorthand.ts"));
 
     for (const occurrence of [0, 1]) {
       assert.ok(
-        scopesIn("<T, U>", 0, occurrence).includes(
+        (await scopesIn("<T, U>", 0, occurrence)).includes(
           "punctuation.definition.parameters.begin.bracket.angle.ts",
         ),
       );
       assert.ok(
-        scopesIn("<T, U>", 5, occurrence).includes(
+        (await scopesIn("<T, U>", 5, occurrence)).includes(
           "punctuation.definition.parameters.end.bracket.angle.ts",
         ),
       );
     }
 
-    expectDelimiterScopes(
+    await expectDelimiterScopes(
       '"value"',
       "punctuation.definition.string.begin.ts",
       "punctuation.definition.string.end.ts",
     );
-    expectDelimiterScopes(
+    await expectDelimiterScopes(
       '""',
       "punctuation.definition.string.begin.ts",
       "punctuation.definition.string.end.ts",
     );
-    expectDelimiterScopes(
+    await expectDelimiterScopes(
       "'value'",
       "punctuation.definition.string.begin.ts",
       "punctuation.definition.string.end.ts",
     );
-    expectDelimiterScopes(
+    await expectDelimiterScopes(
       "''",
       "punctuation.definition.string.begin.ts",
       "punctuation.definition.string.end.ts",
     );
-    expectDelimiterScopes(
+    await expectDelimiterScopes(
       "`value ${item}`",
       "punctuation.definition.string.begin.ts",
       "punctuation.definition.string.end.ts",
     );
-    expectDelimiterScopes(
+    await expectDelimiterScopes(
       "``",
       "punctuation.definition.string.begin.ts",
       "punctuation.definition.string.end.ts",
     );
-    expectDelimiterScopes(
+    await expectDelimiterScopes(
       "`value-${Status}`",
       "punctuation.delimiter.string.begin.ts",
       "punctuation.delimiter.string.end.ts",
     );
-    assert.ok(scopesIn("${Status}").includes("punctuation.section.embedded.begin.ts"));
-    assert.ok(scopesIn("${Status}", 2).includes("meta.embedded.line.interpolation.ts"));
-    expectDelimiterScopes(
+    assert.ok((await scopesIn("${Status}")).includes("punctuation.section.embedded.begin.ts"));
+    assert.ok((await scopesIn("${Status}", 2)).includes("meta.embedded.line.interpolation.ts"));
+    await expectDelimiterScopes(
       "``",
       "punctuation.delimiter.string.begin.ts",
       "punctuation.delimiter.string.end.ts",
       1,
     );
-    expectDelimiterScopes(
+    await expectDelimiterScopes(
       "/value+/",
       "punctuation.definition.string.begin.ts",
       "punctuation.definition.string.end.ts",
     );
 
-    assert.ok(!scopesIn("const next").includes("comment.line.double-slash.ts"));
+    assert.ok(!(await scopesIn("const next")).includes("comment.line.double-slash.ts"));
   });
 
   it("returns local closing captures when multiline parents start before the query range", async () => {
@@ -215,16 +204,14 @@ describe("TypeScript Tree-sitter highlights", () => {
       (capture) => capture.name.startsWith("punctuation.") && capture.name.includes(".parameters."),
     );
     assert.equal(
-      typeCaptures.every(
-        (capture) => capture.node.startPosition.row >= 2 && capture.node.startPosition.row < 5,
-      ),
+      typeCaptures.every((capture) => capture.row >= 2 && capture.row < 5),
       true,
     );
     assert.equal(
       typeCaptures.some(
         (capture) =>
           capture.name === "punctuation.definition.parameters.end.bracket.angle.ts" &&
-          capture.node.startPosition.row === 4,
+          capture.row === 4,
       ),
       true,
     );
@@ -233,16 +220,12 @@ describe("TypeScript Tree-sitter highlights", () => {
       capture.name.startsWith("punctuation.definition.string."),
     );
     assert.equal(
-      templateCaptures.every(
-        (capture) => capture.node.startPosition.row >= 6 && capture.node.startPosition.row < 8,
-      ),
+      templateCaptures.every((capture) => capture.row >= 6 && capture.row < 8),
       true,
     );
     assert.equal(
       templateCaptures.some(
-        (capture) =>
-          capture.name === "punctuation.definition.string.end.ts" &&
-          capture.node.startPosition.row === 7,
+        (capture) => capture.name === "punctuation.definition.string.end.ts" && capture.row === 7,
       ),
       true,
     );
@@ -250,20 +233,22 @@ describe("TypeScript Tree-sitter highlights", () => {
 
   it("keeps large destructuring patterns locally rooted", async () => {
     await setUp("function generated({ key, fallback = 1, ...rest }) {}");
-    assert.ok(scopesIn("key").includes("variable.parameter.destructuring.ts"));
-    assert.ok(scopesIn("fallback").includes("variable.parameter.destructuring.with-default.ts"));
-    assert.ok(scopesIn("rest").includes("variable.parameter.destructuring.rest.ts"));
+    assert.ok((await scopesIn("key")).includes("variable.parameter.destructuring.ts"));
+    assert.ok(
+      (await scopesIn("fallback")).includes("variable.parameter.destructuring.with-default.ts"),
+    );
+    assert.ok((await scopesIn("rest")).includes("variable.parameter.destructuring.rest.ts"));
 
     await setUp(
       "const { key: alias, shorthand, fallback: defaulted = 1 } = source;\n" +
         "const [first, second = 2] = values;",
     );
-    assert.ok(scopesIn("key").includes("entity.other.attribute-name.ts"));
-    assert.ok(scopesIn("alias").includes("variable.other.assignment.destructuring.ts"));
-    assert.ok(scopesIn("shorthand").includes("variable.other.assignment.destructuring.ts"));
-    assert.ok(scopesIn("defaulted").includes("variable.other.assignment.destructuring.ts"));
-    assert.ok(scopesIn("first").includes("variable.other.assignment.destructuring.ts"));
-    assert.ok(scopesIn("second").includes("variable.other.assignment.destructuring.ts"));
+    assert.ok((await scopesIn("key")).includes("entity.other.attribute-name.ts"));
+    assert.ok((await scopesIn("alias")).includes("variable.other.assignment.destructuring.ts"));
+    assert.ok((await scopesIn("shorthand")).includes("variable.other.assignment.destructuring.ts"));
+    assert.ok((await scopesIn("defaulted")).includes("variable.other.assignment.destructuring.ts"));
+    assert.ok((await scopesIn("first")).includes("variable.other.assignment.destructuring.ts"));
+    assert.ok((await scopesIn("second")).includes("variable.other.assignment.destructuring.ts"));
 
     const objectLines = ["const {"];
     for (let index = 0; index < 6000; index++) {
@@ -271,15 +256,12 @@ describe("TypeScript Tree-sitter highlights", () => {
     }
     objectLines.push("} = source;");
     editor.setText(objectLines.join("\r\n"));
-    await languageMode.atTransactionEnd();
+    await editor.whenGrammarSettled();
 
     let captures = await rawCaptures(3000, 3006);
     assert.ok(captures.length <= 32);
     assert.equal(
-      captures.every(
-        (capture) =>
-          capture.node.startPosition.row >= 3000 && capture.node.startPosition.row < 3006,
-      ),
+      captures.every((capture) => capture.row >= 3000 && capture.row < 3006),
       true,
     );
 
@@ -289,15 +271,12 @@ describe("TypeScript Tree-sitter highlights", () => {
     }
     arrayLines.push("] = source;");
     editor.setText(arrayLines.join("\r\n"));
-    await languageMode.atTransactionEnd();
+    await editor.whenGrammarSettled();
 
     captures = await rawCaptures(3000, 3006);
     assert.ok(captures.length <= 24);
     assert.equal(
-      captures.every(
-        (capture) =>
-          capture.node.startPosition.row >= 3000 && capture.node.startPosition.row < 3006,
-      ),
+      captures.every((capture) => capture.row >= 3000 && capture.row < 3006),
       true,
     );
 
@@ -322,10 +301,7 @@ describe("TypeScript Tree-sitter highlights", () => {
     const captures = await rawCaptures(3000, 3006);
     assert.ok(captures.length <= 16);
     assert.equal(
-      captures.every(
-        (capture) =>
-          capture.node.startPosition.row >= 3000 && capture.node.startPosition.row < 3006,
-      ),
+      captures.every((capture) => capture.row >= 3000 && capture.row < 3006),
       true,
     );
   });
@@ -333,13 +309,8 @@ describe("TypeScript Tree-sitter highlights", () => {
   it("keeps template escapes local inside a 6000-line template string", async () => {
     const lines = ["const value = `", ...Array.from({ length: 6000 }, () => "  \\n"), "`;"];
     await setUp(lines.join("\r\n"));
-    assert.equal(rootHasError(), false);
-    assert.ok(
-      editor
-        .scopeDescriptorForBufferPosition([1, 2])
-        .getScopesArray()
-        .includes("constant.character.escape.ts"),
-    );
+    assert.equal(await editor.analyzeSyntax(inspection, "hasError"), false);
+    assert.ok((await scopesAt([1, 2])).includes("constant.character.escape.ts"));
 
     const startRow = 2998;
     const endRow = startRow + 6;
@@ -348,7 +319,7 @@ describe("TypeScript Tree-sitter highlights", () => {
     assert.equal(
       captures
         .filter(({ name }) => name === "constant.character.escape.ts")
-        .every(({ node }) => node.startPosition.row >= startRow && node.startPosition.row < endRow),
+        .every(({ row }) => row >= startRow && row < endRow),
       true,
     );
 
@@ -362,26 +333,18 @@ describe("TypeScript Tree-sitter highlights", () => {
     const escapeCount = 20000;
     const prefix = 'const value = "';
     await setUp(`${prefix}${"\\n".repeat(escapeCount)}";`);
-    assert.equal(rootHasError(), false);
+    assert.equal(await editor.analyzeSyntax(inspection, "hasError"), false);
 
     const startColumn = prefix.length + escapeCount;
-    assert.ok(
-      editor
-        .scopeDescriptorForBufferPosition([0, startColumn])
-        .getScopesArray()
-        .includes("constant.character.escape.ts"),
-    );
-    const captures = await capturesInRange({
-      startPosition: new Point(0, startColumn),
-      endPosition: new Point(0, startColumn + 12),
+    assert.ok((await scopesAt([0, startColumn])).includes("constant.character.escape.ts"));
+    const captures = await editor.analyzeSyntax(inspection, "highlights", {
+      start: [0, startColumn],
+      end: [0, startColumn + 12],
     });
     const escapes = captures.filter(({ name }) => name === "constant.character.escape.ts");
     assert.equal(escapes.length, 6);
     assert.equal(
-      escapes.every(
-        ({ node }) =>
-          node.startPosition.column >= startColumn && node.startPosition.column < startColumn + 12,
-      ),
+      escapes.every(({ column }) => column >= startColumn && column < startColumn + 12),
       true,
     );
 
@@ -399,7 +362,7 @@ describe("TypeScript Tree-sitter highlights", () => {
       "`;",
     ];
     await setUp(lines.join("\r\n"));
-    assert.equal(rootHasError(), false);
+    assert.equal(await editor.analyzeSyntax(inspection, "hasError"), false);
 
     const startRow = 2998;
     const endRow = startRow + 6;
@@ -411,7 +374,7 @@ describe("TypeScript Tree-sitter highlights", () => {
           ({ name }) =>
             name.startsWith("punctuation.section.embedded.") || name.startsWith("meta.embedded."),
         )
-        .every(({ node }) => node.startPosition.row >= startRow && node.startPosition.row < endRow),
+        .every(({ row }) => row >= startRow && row < endRow),
       true,
     );
 

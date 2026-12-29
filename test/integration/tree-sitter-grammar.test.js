@@ -27,27 +27,23 @@ describe("WASM Tree-sitter TypeScript grammar", () => {
     });
   });
 
-  it("injects the shared Tree-sitter regex grammar", async () => {
+  it("injects the shared Tree-sitter regex grammar", async (t) => {
     await lumine.packages.activatePackage("language-regex");
 
     const grammar = lumine.grammars.grammarForScopeName("source.ts");
     const editor = await lumine.workspace.open();
+    t.after(() => editor.destroy());
     editor.setGrammar(grammar);
     editor.setText("const pattern: RegExp = /^([a-z]+)$/;");
 
-    const languageMode = editor.getBuffer().getLanguageMode();
-    await languageMode.ready;
-    await languageMode.atTransactionEnd();
-
-    const scopesAt = (needle) => {
-      const index = editor.getText().indexOf(needle);
-      const point = editor.getBuffer().positionForCharacterIndex(index);
-      return editor.scopeDescriptorForBufferPosition(point).getScopesArray();
-    };
-
-    assert.ok(scopesAt("^").includes("keyword.control.anchor.regexp"));
-    assert.ok(scopesAt("+").includes("keyword.operator.quantifier.regexp"));
-    assert.ok(scopesAt("$").includes("keyword.control.anchor.regexp"));
+    await editor.whenGrammarSettled();
+    const positions = ["^", "+", "$"].map((needle) =>
+      editor.getBuffer().positionForCharacterIndex(editor.getText().indexOf(needle)),
+    );
+    const [start, repeat, end] = await editor.getScopeDescriptorsForBufferPositions(positions);
+    assert.ok(start.getScopesArray().includes("keyword.control.anchor.regexp"));
+    assert.ok(repeat.getScopesArray().includes("keyword.operator.quantifier.regexp"));
+    assert.ok(end.getScopesArray().includes("keyword.control.anchor.regexp"));
   });
 
   it("keeps unbounded highlight contexts leaf-rooted", () => {

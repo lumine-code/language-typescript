@@ -1,8 +1,8 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
+const inspection = require.resolve("../../spec/helpers/grammar-inspection");
 const fs = require("fs");
 const path = require("path");
-const { Point } = require("lumine");
 
 const HIGHLIGHTS_PATH = path.join(__dirname, "../..", "grammars", "tsx-highlights.scm");
 
@@ -18,24 +18,22 @@ describe("TSX Tree-sitter highlights", () => {
   async function setUp(text) {
     editor = await lumine.workspace.open("component.tsx");
     editor.setText(text);
-    await editor.getBuffer().languageMode.ready;
+    await editor.whenGrammarSettled();
   }
 
-  async function rawCaptures(startRow, endRow) {
-    const query = await editor.getGrammar().getQuery("highlightsQuery");
-    const root = editor.getSyntaxNodeAtBufferPosition([0, 0], (node) => !node.parent);
-    return query.captures(root, {
-      startPosition: new Point(startRow, 0),
-      endPosition: new Point(endRow, 0),
+  function rawCaptures(startRow, endRow) {
+    return editor.analyzeSyntax(inspection, "highlights", {
+      start: [startRow, 0],
+      end: [endRow, 0],
     });
   }
 
   function expectLocalAttributeTile(captures) {
-    const localCaptures = captures.filter((capture) => capture.node.startPosition.row >= 3000);
+    const localCaptures = captures.filter((capture) => capture.row >= 3000);
     assert.ok(captures.length <= 60);
     assert.ok(localCaptures.length > 0);
     assert.equal(
-      localCaptures.every((capture) => capture.node.startPosition.row < 3006),
+      localCaptures.every((capture) => capture.row < 3006),
       true,
     );
   }
@@ -79,7 +77,7 @@ describe("TSX Tree-sitter highlights", () => {
     }
     selfClosing.push("/>);");
     editor.setText(selfClosing.join("\r\n"));
-    await editor.getBuffer().languageMode.atTransactionEnd();
+    await editor.whenGrammarSettled();
     expectLocalAttributeTile(await rawCaptures(3000, 3006));
 
     const query = fs.readFileSync(HIGHLIGHTS_PATH, "utf8");

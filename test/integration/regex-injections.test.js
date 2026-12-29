@@ -2,6 +2,7 @@ const { describe, beforeEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
+const layerInspection = require.resolve("../../spec/helpers/content-edit-inspection");
 
 const packagePath = (name) => {
   const sibling = path.resolve(__dirname, "../../..", name);
@@ -18,22 +19,24 @@ describe("TypeScript combined regex injections", () => {
     const editor = await lumine.workspace.open();
     editor.setGrammar(lumine.grammars.grammarForScopeName(scope));
     editor.setText(text);
-    await editor.languageMode.ready;
-    await editor.languageMode.atTransactionEnd();
+    await editor.whenGrammarSettled();
     return editor;
   }
 
-  function regexLayers(editor) {
-    return editor.languageMode
-      .getAllInjectionLayers()
-      .filter((layer) => layer.grammar.scopeName === "source.regexp");
+  const layersFor = (editor) => editor.analyzeSyntax(layerInspection, "layers");
+  async function regexLayers(editor) {
+    const layers = await layersFor(editor);
+    return layers.filter(({ scopeName }) => scopeName === "source.regexp");
   }
-
-  function scopesAt(editor, needle) {
-    const index = editor.getText().indexOf(needle);
-    return editor
-      .scopeDescriptorForBufferPosition(editor.getBuffer().positionForCharacterIndex(index))
-      .getScopesArray();
+  async function scopesAt(editor, target) {
+    let point = target;
+    if (typeof target === "string") {
+      const index = editor.getText().indexOf(target);
+      assert.notEqual(index, -1, target);
+      point = editor.getBuffer().positionForCharacterIndex(index);
+    }
+    const [scope] = await editor.getScopeDescriptorsForBufferPositions([point]);
+    return scope.getScopesArray();
   }
 
   it("groups template fragments and rechecks their owner in TypeScript and TSX", async () => {
@@ -43,20 +46,21 @@ describe("TypeScript combined regex injections", () => {
     for (const scope of ["source.ts", "source.tsx"]) {
       const editor = await editorFor("const view = HTML`<b>${name}</b>`;", scope);
       try {
-        const layers = () => editor.languageMode.getAllInjectionLayers();
-        assert.equal(layers().length, 1);
-        assert.equal(layers()[0].grammar.scopeName, "text.html.basic");
-        assert.equal(layers()[0].getCurrentRanges().length, 2);
-        assert.ok(!scopesAt(editor, "name").includes("text.html.basic"));
+        let layers = await layersFor(editor);
+        assert.equal(layers.length, 1);
+        assert.equal(layers[0].scopeName, "text.html.basic");
+        assert.equal(layers[0].ranges.length, 2);
+        assert.ok(!(await scopesAt(editor, "name")).includes("text.html.basic"));
         const buffer = editor.getBuffer();
         const index = editor.getText().indexOf("HTML");
         buffer.setTextInRange(
           [buffer.positionForCharacterIndex(index), buffer.positionForCharacterIndex(index + 4)],
           "styled.div",
         );
-        await editor.languageMode.atGrammarSettlement();
-        assert.equal(layers().length, 1);
-        assert.equal(layers()[0].grammar.scopeName, "source.css");
+        await editor.whenGrammarSettled();
+        layers = await layersFor(editor);
+        assert.equal(layers.length, 1);
+        assert.equal(layers[0].scopeName, "source.css");
       } finally {
         editor.destroy();
       }
@@ -71,21 +75,17 @@ describe("TypeScript combined regex injections", () => {
     for (const scope of ["source.ts", "source.tsx"]) {
       const editor = await editorFor(source, scope);
       try {
-        assert.equal(regexLayers(editor).length, 3);
+        const patterns = await regexLayers(editor);
+        assert.equal(patterns.length, 3);
         assert.deepEqual(
-          regexLayers(editor)
-            .map((layer) => layer.getCurrentRanges().length)
-            .sort((a, b) => b - a),
+          patterns.map((layer) => layer.ranges.length).sort((a, b) => b - a),
           [128, 128, 44],
         );
         for (const index of [127, 128, 255, 256, 299]) {
           const offset = source.indexOf(`value_${index}+`) + `value_${index}`.length;
           const position = editor.getBuffer().positionForCharacterIndex(offset);
           assert.ok(
-            editor
-              .scopeDescriptorForBufferPosition(position)
-              .getScopesArray()
-              .includes("keyword.operator.quantifier.regexp"),
+            (await scopesAt(editor, position)).includes("keyword.operator.quantifier.regexp"),
           );
         }
       } finally {
@@ -98,37 +98,39 @@ describe("TypeScript combined regex injections", () => {
     const editor = await editorFor(
       "const partial = /(?<name>/;\nconst safe = /x+/;\nconst other = /y*/;",
     );
-    assert.equal(regexLayers(editor).length, 2);
-    assert.ok(!scopesAt(editor, "const safe").includes("meta.group.capturing.named.regexp"));
-    assert.ok(scopesAt(editor, "+").includes("keyword.operator.quantifier.regexp"));
+    assert.equal((await regexLayers(editor)).length, 2);
+    assert.ok(
+      !(await scopesAt(editor, "const safe")).includes("meta.group.capturing.named.regexp"),
+    );
+    assert.ok((await scopesAt(editor, "+")).includes("keyword.operator.quantifier.regexp"));
     const buffer = editor.getBuffer();
     const index = editor.getText().indexOf("(?<name>");
     buffer.setTextInRange(
       [buffer.positionForCharacterIndex(index), buffer.positionForCharacterIndex(index + 8)],
       "(?<name>x)",
     );
-    await editor.languageMode.atTransactionEnd();
-    assert.equal(regexLayers(editor).length, 1);
+    await editor.whenGrammarSettled();
+    assert.equal((await regexLayers(editor)).length, 1);
   });
 
   it("checks flags and restores the shared layer when an invalid flag is removed", async () => {
     const editor = await editorFor(
       "const partial = /x/gg;\nconst safe = /y+/;\nconst other = /z*/;",
     );
-    assert.equal(regexLayers(editor).length, 2);
+    assert.equal((await regexLayers(editor)).length, 2);
     const buffer = editor.getBuffer();
     const index = editor.getText().indexOf("gg");
     buffer.setTextInRange(
       [buffer.positionForCharacterIndex(index), buffer.positionForCharacterIndex(index + 2)],
       "g",
     );
-    await editor.languageMode.atTransactionEnd();
-    assert.equal(regexLayers(editor).length, 1);
+    await editor.whenGrammarSettled();
+    assert.equal((await regexLayers(editor)).length, 1);
   });
 
   it("keeps oversized patterns isolated without unbounded syntax validation", async () => {
     const editor = await editorFor(`const large = /${"a".repeat(17000)}/;\nconst safe = /x+/;`);
-    assert.equal(regexLayers(editor).length, 2);
+    assert.equal((await regexLayers(editor)).length, 2);
   });
 
   it("keeps legacy escapes and trailing backreferences out of the shared lexer stream", async () => {
@@ -141,9 +143,11 @@ describe("TypeScript combined regex injections", () => {
         const editor = await editorFor(
           `const a = /${first}/${separator}/${second}/; const safe = /z+/;`,
         );
-        assert.equal(regexLayers(editor).length, 2);
+        assert.equal((await regexLayers(editor)).length, 2);
         assert.ok(
-          !scopesAt(editor, "const b").includes("constant.character.escape.backslash.regexp"),
+          !(await scopesAt(editor, "const b")).includes(
+            "constant.character.escape.backslash.regexp",
+          ),
         );
         editor.destroy();
       }
@@ -153,8 +157,10 @@ describe("TypeScript combined regex injections", () => {
   it("isolates Unicode sets and unsupported group-name syntax", async () => {
     for (const literal of [String.raw`/[[a-z]--[aeiou]]/v`, "/(?<ż>a)/u", String.raw`/\k<ż>/`]) {
       const editor = await editorFor(`const a = ${literal}; const safe = /x+/;`);
-      assert.equal(regexLayers(editor).length, 2);
-      assert.ok(!scopesAt(editor, "const safe").includes("meta.group.capturing.named.regexp"));
+      assert.equal((await regexLayers(editor)).length, 2);
+      assert.ok(
+        !(await scopesAt(editor, "const safe")).includes("meta.group.capturing.named.regexp"),
+      );
       editor.destroy();
     }
   });

@@ -1,6 +1,7 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const inspection = require.resolve("../../spec/helpers/grammar-inspection");
 
 describe("typescript editing settings", () => {
   let editor;
@@ -65,7 +66,7 @@ describe("typescript editing settings", () => {
       await editor.toggleLineCommentsInSelection();
       await editor.whenGrammarSettled();
       assert.match(editor.lineTextForBufferRow(2).trim(), /^\{\/\*/);
-      assert.equal(editor.languageMode.tree.rootNode.hasError, false);
+      assert.equal(await editor.analyzeSyntax(inspection, "hasError"), false);
       await editor.toggleLineCommentsInSelection();
       assert.equal(editor.getText(), source);
     }
@@ -82,7 +83,7 @@ describe("typescript editing settings", () => {
     await editor.toggleLineCommentsInSelection();
     await editor.whenGrammarSettled();
     assert.equal(editor.lineTextForBufferRow(2), "    // value");
-    assert.equal(editor.languageMode.tree.rootNode.hasError, false);
+    assert.equal(await editor.analyzeSyntax(inspection, "hasError"), false);
     await editor.toggleLineCommentsInSelection();
     assert.equal(editor.getText(), source);
   });
@@ -150,14 +151,15 @@ describe("typescript editing settings", () => {
       const source = `const node = (\n  <div>{\n    ${value}\n  }</div>\n);`;
       await setText(source);
       editor.setCursorBufferPosition([2, 5]);
-      const scopes = editor.scopeDescriptorForBufferPosition([2, 5]).getScopesArray();
+      const [descriptor] = await editor.getScopeDescriptorsForBufferPositions([[2, 5]]);
+      const scopes = descriptor.getScopesArray();
       assert.ok(scopes.includes("meta.embedded.code.ts.tsx"));
       if (value === "Infinity") assert.ok(scopes.includes("constant.language.infinity.ts.tsx"));
       assert.equal((await editor.getCommentDelimitersForBufferPosition([2, 5])).line, "//");
       await editor.toggleLineCommentsInSelection();
       await editor.whenGrammarSettled();
       assert.equal(editor.lineTextForBufferRow(2), `    // ${value}`);
-      assert.equal(editor.languageMode.tree.rootNode.hasError, false);
+      assert.equal(await editor.analyzeSyntax(inspection, "hasError"), false);
       await editor.toggleLineCommentsInSelection();
       assert.equal(editor.getText(), source);
     }
@@ -177,6 +179,8 @@ describe("typescript editing settings", () => {
         ["“", "“"],
       ]) {
         await setText("");
+        // The pair policy uses the exact cursor scopes for this revision.
+        await editor.getScopeDescriptorsForBufferPositions(editor.getCursorBufferPositions());
         await editor.insertText(typed);
         await editor.whenGrammarSettled();
         assert.equal(editor.getText(), expected, scope + typed);

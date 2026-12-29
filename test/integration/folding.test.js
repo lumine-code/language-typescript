@@ -18,7 +18,7 @@ describe("TypeScript folding (Tree-sitter)", () => {
 
   async function expectToFoldInto(unfoldedText, foldedText, { rowNumberToFold = 0 } = {}) {
     await setTextAndWaitForUpdate(unfoldedText);
-    editor.foldBufferRow(rowNumberToFold);
+    await editor.foldBufferRow(rowNumberToFold);
     assert.equal(getDisplayText(editor), foldedText);
   }
 
@@ -57,7 +57,7 @@ describe("TypeScript folding (Tree-sitter)", () => {
       }
     `);
 
-    editor.foldBufferRow(0);
+    await editor.foldBufferRow(0);
     assert.equal(
       getDisplayText(editor),
       dedent`
@@ -68,7 +68,7 @@ describe("TypeScript folding (Tree-sitter)", () => {
     `,
     );
 
-    editor.foldBufferRow(3);
+    await editor.foldBufferRow(3);
     assert.equal(
       getDisplayText(editor),
       dedent`
