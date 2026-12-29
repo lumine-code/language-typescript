@@ -36,6 +36,9 @@ describe("Stable injection content edits", () => {
         await editor.whenGrammarSettled();
       };
       await check("type Options<\n  T,\n    ", ">", ">");
+      await check("type Options<\n    Ł", ">", "    Ł>");
+      await check("type Options<\n  Ł,\n    ", ">", ">");
+      await check("type Key = `key`;\nfunction f() {\n    łód", "ź", "    łódź");
       await check("type Options<\n    T", ">", "    T>");
       await check("let v: Holder<\n  T,\n    ", ">", ">");
       await check(
@@ -44,10 +47,14 @@ describe("Stable injection content edits", () => {
         "    let local",
       );
       if (scope === "source.tsx") {
+        await check("const v = <Box\n    tytuł={1}\n    /", ">", "/>");
         await check("const v = <Box\n    name={1}\n    /", ">", "/>");
         await check("const v = <Box\n    name={1}\n    ", ">", ">");
         await check('const v = <Box\n    prop="val" /', ">", '    prop="val" />');
         await check("const v = <div>\n    </div", ">", "</div>");
+        const nested = "const view = <Box>\n  <Row>\n        {łódź}\n        </Ro";
+        await check(nested, "w", "        </Row");
+        await check(nested + "w", ">", "  </Row>");
       }
       const key = "language-typescript.indentation.indentAfterBracelessIf";
       await check("if (ready)\n    run", "s", "    runs");

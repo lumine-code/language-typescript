@@ -20,12 +20,16 @@
   (#set! indent.match parent.startPosition)
   (#set! indent.offset 1))
 
-; We match on the whole node here because
-; (a) we need to please the dedent-while-typing heuristic, so the line text
-;     must match the capture node's text; and
-; (b) we don't want the dedent to trigger until the very last `>` has been
-;     typed.
-(jsx_closing_element ">") @dedent
+; Keep a complete inline pair balanced for the next Enter. A closing tag
+; on its own row follows the opening tag even after deeply indented text.
+; A missing recovery token must not dedent a partially typed tag.
+((jsx_closing_element ">") @dedent
+  (#is? test.textAt "lastChild >"))
+
+((jsx_closing_element ">") @match
+  (#is? test.typeAt "parent jsx_element")
+  (#is? test.textAt "lastChild >")
+  (#set! indent.match parent.startPosition))
 
 ; Support things like…
 ; <img

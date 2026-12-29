@@ -30,6 +30,8 @@
       "triggers": ["case", "default"],
       "excludeCharacter": "`",
       "excludeNodeType": ["template_string", "template_literal_type"],
+      "unicodeIdentifiers": true,
+      "lineCommentPrefix": "//",
       "allowAfterWord": true,
       "disabledBy": "language-typescript.indentation.indentAfterBracelessIf"
     },

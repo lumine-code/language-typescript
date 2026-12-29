@@ -84,6 +84,7 @@ describe("language-typescript conservative indentation", () => {
 
   it("uses the TSX owner's margin after multiline tags", async () => {
     editor.setGrammar(lumine.grammars.grammarForScopeName("source.tsx"));
+    await enter("const view = <Box></Box>;", 0);
     await enter('const node = <div\n  prop="value">', 2, 1);
     await enter('const node = <div\n  prop="value"\n  >', 2, 2);
     await enter('const node = <div\n  prop="value" />', 0, 1);
