@@ -51,8 +51,10 @@
 ; STATEMENT BLOCKS
 ; ================
 
-; More accurate indentation matching for all blocks delimited by braces.
-(statement_block "}" @match
+; Start at the brace. A statement_block pattern visits all siblings even
+; for an indentation query restricted to a single row inside the block.
+("}" @match
+  (#is? test.childOfType statement_block)
   (#set! indent.matchIndentOf parent.firstChild.startPosition))
 
 
